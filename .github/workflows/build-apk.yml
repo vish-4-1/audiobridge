@@ -32,9 +32,9 @@ jobs:
         working-directory: option2-native/android-app
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload PhoneSpeaker-APK
+      - name: Upload AudioBridge-APK
         uses: actions/upload-artifact@v4
         with:
-          name: PhoneSpeaker-APK
+          name: AudioBridge-APK
           path: option2-native/android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

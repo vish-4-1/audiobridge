@@ -144,7 +144,7 @@ def create_app(broadcaster: AudioBroadcaster) -> FastAPI:
         finally:
             broadcaster.unbind_loop()
 
-    app = FastAPI(title="PhoneSpeaker", lifespan=lifespan)
+    app = FastAPI(title="AudioBridge", lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.get("/")

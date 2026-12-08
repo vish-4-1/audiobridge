@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PhoneSpeakerNative"
+rootProject.name = "AudioBridgeNative"
 include(":app")

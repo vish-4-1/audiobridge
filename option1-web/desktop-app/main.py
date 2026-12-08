@@ -22,7 +22,7 @@ from server import AudioBroadcaster, BackgroundServer
 from ui import MainWindow
 
 
-DEFAULT_PORT = int(os.environ.get("PHONESPEAKER_PORT", "8000"))
+DEFAULT_PORT = int(os.environ.get("AUDIOBRIDGE_PORT", os.environ.get("PHONESPEAKER_PORT", "8000")))
 
 
 def main() -> int:
@@ -51,7 +51,7 @@ def main() -> int:
     server.start()
 
     app = QApplication(sys.argv)
-    app.setApplicationName("PhoneSpeaker")
+    app.setApplicationName("AudioBridge")
     app.aboutToQuit.connect(shutdown)
 
     window = MainWindow(

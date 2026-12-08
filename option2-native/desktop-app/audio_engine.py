@@ -1,4 +1,4 @@
-"""PipeWire / PulseAudio virtual sink management, stream routing, and 10ms PCM capture."""
+"""Cross-platform audio capture: PipeWire/PulseAudio on Linux, WASAPI Loopback on Windows."""
 
 from __future__ import annotations
 
@@ -15,7 +15,8 @@ from typing import Callable
 
 logger = logging.getLogger(__name__)
 
-SINK_NAME = "PhoneSpeaker"
+IS_WINDOWS = sys.platform == "win32"
+SINK_NAME = "AudioBridge"
 MONITOR_SOURCE = f"{SINK_NAME}.monitor"
 SAMPLE_RATE = 48000
 CHANNELS = 2
@@ -70,8 +71,37 @@ def apply_pcm_gain(pcm_bytes: bytes, gain: float) -> bytes:
     return samples.tobytes()
 
 
+def _convert_loopback_pcm(raw: bytes, src_channels: int, src_rate: int) -> bytes:
+    """Convert raw int16 WASAPI loopback PCM to 48000 Hz stereo int16 LE."""
+    import numpy as np
+
+    samples = np.frombuffer(raw, dtype=np.int16)
+    if samples.size == 0:
+        return b""
+
+    frame_count = samples.size // src_channels
+    if frame_count <= 0:
+        return b""
+    samples = samples[: frame_count * src_channels].reshape(frame_count, src_channels)
+
+    if src_channels == 1:
+        stereo = np.column_stack((samples[:, 0], samples[:, 0]))
+    else:
+        stereo = samples[:, :2]
+
+    if src_rate != SAMPLE_RATE and frame_count > 1:
+        out_frames = max(1, int(round(frame_count * SAMPLE_RATE / src_rate)))
+        x_old = np.linspace(0.0, 1.0, frame_count, endpoint=False)
+        x_new = np.linspace(0.0, 1.0, out_frames, endpoint=False)
+        left = np.interp(x_new, x_old, stereo[:, 0].astype(np.float32))
+        right = np.interp(x_new, x_old, stereo[:, 1].astype(np.float32))
+        stereo = np.clip(np.column_stack((left, right)), -32768, 32767).astype(np.int16)
+
+    return np.ascontiguousarray(stereo, dtype="<i2").tobytes()
+
+
 class AudioEngine:
-    """Manages the PhoneSpeaker virtual sink, routing, and 10ms raw PCM capture."""
+    """Manages audio capture on Linux (PipeWire/PulseAudio) and Windows (WASAPI Loopback)."""
 
     def __init__(self, on_pcm_chunk: Callable[[bytes], None]) -> None:
         self._on_pcm_chunk = on_pcm_chunk
@@ -84,6 +114,8 @@ class AudioEngine:
         self._cleaned_up = False
         self._capture_proc: subprocess.Popen[bytes] | None = None
         self._capture_thread: threading.Thread | None = None
+        self._win_capturing = False
+        self._win_stop_event = threading.Event()
         self._backend = self._detect_capture_backend()
         self._last_error: str | None = None
         self._routed_streams = 0
@@ -91,6 +123,13 @@ class AudioEngine:
 
     @staticmethod
     def _detect_capture_backend() -> str:
+        if IS_WINDOWS:
+            try:
+                import pyaudiowpatch  # noqa: F401
+                import numpy  # noqa: F401
+                return "wasapi"
+            except ImportError:
+                return "none"
         if shutil.which("parec"):
             return "parec"
         if shutil.which("pw-cat"):
@@ -172,12 +211,20 @@ class AudioEngine:
     def start(self) -> None:
         with self._lock:
             self._cleaned_up = False
-            self._setup_virtual_sink_locked()
             if self._backend == "none":
-                self._last_error = "Neither 'parec' nor 'pw-cat' is installed."
+                self._last_error = (
+                    "Install pyaudiowpatch and numpy for Windows WASAPI loopback."
+                    if IS_WINDOWS
+                    else "Neither 'parec' nor 'pw-cat' is installed."
+                )
                 logger.error(self._last_error)
                 return
 
+            if IS_WINDOWS:
+                self._last_error = None
+                return
+
+            self._setup_virtual_sink_locked()
             if not self._running:
                 self._running = True
                 self._capture_thread = threading.Thread(
@@ -213,18 +260,128 @@ class AudioEngine:
         try:
             self._module_id = int(proc.stdout.strip())
             self._last_error = None
-            logger.info("Created virtual sink %s (module %d)", SINK_NAME, self._module_id)
         except ValueError:
             self._module_id = None
             self._last_error = f"Unexpected pactl output: {proc.stdout.strip()}"
 
     def set_route_all(self, enable: bool) -> AudioStatus:
+        if IS_WINDOWS:
+            if enable:
+                self._start_windows_loopback()
+            else:
+                self._stop_windows_loopback()
+            return self.get_status()
+
         with self._lock:
             if enable:
                 self._enable_routing_locked()
             else:
                 self._disable_routing_locked()
             return self._status_locked()
+
+    def _start_windows_loopback(self) -> None:
+        with self._lock:
+            if self._backend == "none":
+                self._last_error = "pyaudiowpatch or numpy is missing."
+                return
+            if self._running:
+                return
+            self._running = True
+            self._routing_enabled = True
+            self._last_error = None
+            self._win_stop_event.clear()
+            self._capture_thread = threading.Thread(
+                target=self._windows_capture_loop,
+                name="wasapi-loopback",
+                daemon=True,
+            )
+            self._capture_thread.start()
+
+    def _stop_windows_loopback(self) -> None:
+        thread: threading.Thread | None = None
+        with self._lock:
+            self._running = False
+            self._routing_enabled = False
+            self._win_capturing = False
+            self._win_stop_event.set()
+            thread = self._capture_thread
+            self._capture_thread = None
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=2.0)
+
+    def _windows_capture_loop(self) -> None:
+        import pyaudiowpatch as pyaudio
+
+        pa = None
+        stream = None
+        try:
+            pa = pyaudio.PyAudio()
+            wasapi_info = pa.get_host_api_info_by_type(pyaudio.paWASAPI)
+            default_speakers = pa.get_device_info_by_index(wasapi_info["defaultOutputDevice"])
+
+            loopback = default_speakers
+            if not loopback.get("isLoopbackDevice", False):
+                matched = None
+                for candidate in pa.get_loopback_device_info_generator():
+                    if default_speakers["name"] in candidate["name"]:
+                        matched = candidate
+                        break
+                if matched is None:
+                    matched = pa.get_default_wasapi_loopback()
+                loopback = matched
+
+            src_rate = int(loopback["defaultSampleRate"])
+            src_channels = max(1, int(loopback["maxInputChannels"]))
+            frames_per_buffer = max(128, int(round(src_rate * CHUNK_MS / 1000.0)))
+
+            stream = pa.open(
+                format=pyaudio.paInt16,
+                channels=src_channels,
+                rate=src_rate,
+                frames_per_buffer=frames_per_buffer,
+                input=True,
+                input_device_index=int(loopback["index"]),
+            )
+            with self._lock:
+                self._win_capturing = True
+                self._last_error = None
+
+            pending = bytearray()
+            while not self._win_stop_event.is_set():
+                raw = stream.read(frames_per_buffer, exception_on_overflow=False)
+                converted = _convert_loopback_pcm(raw, src_channels, src_rate)
+                if not converted:
+                    continue
+                pending.extend(converted)
+                while len(pending) >= CHUNK_BYTES:
+                    frame = bytes(pending[:CHUNK_BYTES])
+                    del pending[:CHUNK_BYTES]
+                    with self._lock:
+                        gain = self._gain
+                    if gain != 1.0:
+                        frame = apply_pcm_gain(frame, gain)
+                    self._on_pcm_chunk(frame)
+        except Exception as exc:
+            with self._lock:
+                if self._running:
+                    self._last_error = f"WASAPI loopback error: {exc}"
+                    self._routing_enabled = False
+                    self._running = False
+                logger.exception("Windows WASAPI loopback capture failed")
+        finally:
+            with self._lock:
+                self._win_capturing = False
+            if stream is not None:
+                try:
+                    stream.stop_stream()
+                    stream.close()
+                except Exception:
+                    pass
+            if pa is not None:
+                try:
+                    pa.terminate()
+                except Exception:
+                    pass
 
     def _enable_routing_locked(self) -> None:
         if self._module_id is None and self._find_sink_info(SINK_NAME) is None:
@@ -288,7 +445,7 @@ class AudioEngine:
                 f"--channels={CHANNELS}",
                 f"--latency-msec={CHUNK_MS}",
                 f"--process-time-msec={CHUNK_MS}",
-                "--client-name=PhoneSpeakerNative",
+                "--client-name=AudioBridgeNative",
             ]
         return [
             "pw-cat",
@@ -366,6 +523,15 @@ class AudioEngine:
             time.sleep(0.5)
 
     def _status_locked(self) -> AudioStatus:
+        if IS_WINDOWS:
+            return AudioStatus(
+                sink_ready=self._backend == "wasapi",
+                routing_enabled=self._routing_enabled,
+                capturing=self._win_capturing,
+                backend=self._backend,
+                routed_streams=1 if self._win_capturing else 0,
+                last_error=self._last_error,
+            )
         return AudioStatus(
             sink_ready=self._module_id is not None or self._find_sink_info(SINK_NAME) is not None,
             routing_enabled=self._routing_enabled,
@@ -380,6 +546,14 @@ class AudioEngine:
             return self._status_locked()
 
     def cleanup(self) -> None:
+        if IS_WINDOWS:
+            with self._lock:
+                if self._cleaned_up:
+                    return
+                self._cleaned_up = True
+            self._stop_windows_loopback()
+            return
+
         with self._lock:
             if self._cleaned_up:
                 return

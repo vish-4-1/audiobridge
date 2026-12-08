@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from audio_engine import AudioEngine
+from audio_engine import AudioEngine, IS_WINDOWS
 from transport import NativeTransport, TCP_CONTROL_PORT, UDP_AUDIO_PORT, detect_gateway_ip
 
 
@@ -161,7 +161,7 @@ class MainWindow(QMainWindow):
         self._transport = transport
         self._on_close_callback = on_close_callback
 
-        self.setWindowTitle("PhoneSpeaker Native (UDP)")
+        self.setWindowTitle("AudioBridge Native (UDP)")
         self.setMinimumWidth(430)
         self.setMaximumWidth(500)
         self.setStyleSheet(DARK_STYLESHEET)
@@ -185,7 +185,7 @@ class MainWindow(QMainWindow):
         header = QHBoxLayout()
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
-        title_lbl = QLabel("PhoneSpeaker Native")
+        title_lbl = QLabel("AudioBridge Native")
         title_lbl.setObjectName("title")
         subtitle_lbl = QLabel(f"UDP {UDP_AUDIO_PORT} Audio  •  TCP {TCP_CONTROL_PORT} Control")
         subtitle_lbl.setObjectName("subtitle")
@@ -229,7 +229,7 @@ class MainWindow(QMainWindow):
         self._connect_btn.clicked.connect(self._on_connect_clicked)
         net_layout.addWidget(self._connect_btn)
 
-        self._net_error_lbl = QLabel("Start the PhoneSpeaker app on your phone first.")
+        self._net_error_lbl = QLabel("Start the AudioBridge app on your phone first.")
         self._net_error_lbl.setObjectName("subtitle")
         self._net_error_lbl.setWordWrap(True)
         net_layout.addWidget(self._net_error_lbl)
@@ -254,7 +254,9 @@ class MainWindow(QMainWindow):
         audio_header = QHBoxLayout()
         audio_title = QLabel("Audio Routing & Gain")
         audio_title.setObjectName("sectionLabel")
-        self._sink_label = QLabel("Sink: PhoneSpeaker")
+        self._sink_label = QLabel(
+            "Source: WASAPI Loopback" if IS_WINDOWS else "Sink: AudioBridge"
+        )
         self._sink_label.setObjectName("subtitle")
         audio_header.addWidget(audio_title)
         audio_header.addStretch(1)
@@ -267,6 +269,13 @@ class MainWindow(QMainWindow):
         self._route_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._route_btn.toggled.connect(self._on_route_toggled)
         audio_layout.addWidget(self._route_btn)
+
+        gain_layout = audio_layout
+        if IS_WINDOWS:
+            win_hint = QLabel("Mute local PC speakers if you only want audio on your phone.")
+            win_hint.setObjectName("subtitle")
+            win_hint.setWordWrap(True)
+            gain_layout.addWidget(win_hint)
 
         gain_header = QHBoxLayout()
         gain_lbl = QLabel("Output Gain")
@@ -372,7 +381,7 @@ class MainWindow(QMainWindow):
             self._net_error_lbl.setText(f"Streaming to {stats.target_ip}:{UDP_AUDIO_PORT}")
             self._net_error_lbl.setStyleSheet("color: #10b981;")
         else:
-            self._net_error_lbl.setText("Start the PhoneSpeaker app on your phone first.")
+            self._net_error_lbl.setText("Start the AudioBridge app on your phone first.")
             self._net_error_lbl.setStyleSheet("color: #8b949e;")
 
         self._rtt_val.setText(f"{stats.rtt_ms:.1f} ms" if stats.rtt_ms is not None else "-- ms")
@@ -383,11 +392,15 @@ class MainWindow(QMainWindow):
             self._sink_label.setText(f"Error: {audio_status.last_error}")
             self._sink_label.setStyleSheet("color: #f87171;")
         elif audio_status.sink_ready:
-            mode = "capturing" if audio_status.capturing else audio_status.backend
-            self._sink_label.setText(f"Sink: PhoneSpeaker ({mode})")
+            if IS_WINDOWS:
+                mode = "capturing" if audio_status.capturing else "ready"
+                self._sink_label.setText(f"Source: WASAPI ({mode})")
+            else:
+                mode = "capturing" if audio_status.capturing else audio_status.backend
+                self._sink_label.setText(f"Sink: AudioBridge ({mode})")
             self._sink_label.setStyleSheet("color: #8b949e;")
         else:
-            self._sink_label.setText("Sink: unavailable")
+            self._sink_label.setText("Audio: unavailable")
             self._sink_label.setStyleSheet("color: #fbbf24;")
 
     def closeEvent(self, event: QCloseEvent) -> None:

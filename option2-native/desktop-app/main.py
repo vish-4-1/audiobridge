@@ -43,7 +43,7 @@ def main() -> int:
     audio_engine.start()
 
     app = QApplication(sys.argv)
-    app.setApplicationName("PhoneSpeaker Native")
+    app.setApplicationName("AudioBridge Native")
     app.aboutToQuit.connect(shutdown)
 
     window = MainWindow(

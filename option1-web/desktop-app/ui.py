@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from audio_engine import AudioEngine
+from audio_engine import AudioEngine, IS_WINDOWS
 from network import NetworkInterface, build_url, generate_qr_png, list_local_interfaces
 from server import AudioBroadcaster
 
@@ -161,7 +161,7 @@ class MainWindow(QMainWindow):
         self._copy_reset_timer.setSingleShot(True)
         self._copy_reset_timer.timeout.connect(self._reset_copy_button)
 
-        self.setWindowTitle("PhoneSpeaker")
+        self.setWindowTitle("AudioBridge")
         self.setMinimumWidth(420)
         self.setMaximumWidth(500)
         self.setStyleSheet(DARK_STYLESHEET)
@@ -185,7 +185,7 @@ class MainWindow(QMainWindow):
         header = QHBoxLayout()
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
-        title_lbl = QLabel("PhoneSpeaker")
+        title_lbl = QLabel("AudioBridge")
         title_lbl.setObjectName("title")
         subtitle_lbl = QLabel("Low-Latency Wi-Fi Audio Receiver")
         subtitle_lbl.setObjectName("subtitle")
@@ -272,7 +272,11 @@ class MainWindow(QMainWindow):
         audio_header = QHBoxLayout()
         audio_title = QLabel("Audio Routing")
         audio_title.setObjectName("sectionLabel")
-        self._sink_label = QLabel("Sink: PhoneSpeaker (48kHz / 10ms)")
+        self._sink_label = QLabel(
+            "Source: WASAPI Loopback (48kHz / 10ms)"
+            if IS_WINDOWS
+            else "Sink: AudioBridge (48kHz / 10ms)"
+        )
         self._sink_label.setObjectName("subtitle")
         audio_header.addWidget(audio_title)
         audio_header.addStretch(1)
@@ -287,7 +291,9 @@ class MainWindow(QMainWindow):
         audio_layout.addWidget(self._route_btn)
 
         self._audio_hint_label = QLabel(
-            "Or select 'PhoneSpeaker' per-app in your volume mixer."
+            "Captures your default Windows output. Mute PC speakers if you only want audio on your phone."
+            if IS_WINDOWS
+            else "Or select 'AudioBridge' per-app in your volume mixer."
         )
         self._audio_hint_label.setObjectName("subtitle")
         self._audio_hint_label.setWordWrap(True)
@@ -380,12 +386,16 @@ class MainWindow(QMainWindow):
         if status.routing_enabled:
             self._route_btn.setText("Routing All PC Audio → Phone (Active)")
             self._audio_hint_label.setText(
-                f"Active PC streams routed ({status.routed_streams} moved). Click again to restore PC speakers."
+                "WASAPI loopback active. Mute local PC speakers if you only want audio on your phone."
+                if IS_WINDOWS
+                else f"Active PC streams routed ({status.routed_streams} moved). Click again to restore PC speakers."
             )
         else:
             self._route_btn.setText("Route All PC Audio to Phone")
             self._audio_hint_label.setText(
-                "Or select 'PhoneSpeaker' per-app in your volume mixer."
+                "Captures your default Windows output. Mute PC speakers if you only want audio on your phone."
+                if IS_WINDOWS
+                else "Or select 'AudioBridge' per-app in your volume mixer."
             )
 
     def _update_telemetry(self) -> None:
@@ -428,11 +438,15 @@ class MainWindow(QMainWindow):
             self._sink_label.setText(f"Audio error: {audio_status.last_error}")
             self._sink_label.setStyleSheet("color: #f87171;")
         elif audio_status.sink_ready:
-            state_str = "capturing" if audio_status.capturing else audio_status.backend
-            self._sink_label.setText(f"Sink: PhoneSpeaker ({state_str})")
+            if IS_WINDOWS:
+                state_str = "capturing" if audio_status.capturing else "ready"
+                self._sink_label.setText(f"Source: WASAPI ({state_str})")
+            else:
+                state_str = "capturing" if audio_status.capturing else audio_status.backend
+                self._sink_label.setText(f"Sink: AudioBridge ({state_str})")
             self._sink_label.setStyleSheet("color: #8b949e;")
         else:
-            self._sink_label.setText("Sink: unavailable")
+            self._sink_label.setText("Audio: unavailable")
             self._sink_label.setStyleSheet("color: #fbbf24;")
 
         # Auto-refresh IP if we started before Wi-Fi connected.

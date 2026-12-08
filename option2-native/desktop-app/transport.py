@@ -10,6 +10,7 @@ import logging
 import socket
 import struct
 import subprocess
+import sys
 import threading
 import time
 
@@ -33,8 +34,56 @@ class TransportStats:
     last_error: str | None = None
 
 
+def _detect_gateway_windows() -> str:
+    """Detect default gateway on Windows via `route print 0.0.0.0` or `ipconfig`."""
+    try:
+        proc = subprocess.run(
+            ["route", "print", "0.0.0.0"],
+            capture_output=True,
+            text=True,
+            timeout=3.0,
+            check=False,
+        )
+        if proc.returncode == 0:
+            candidates: list[tuple[int, str]] = []
+            for line in proc.stdout.splitlines():
+                tokens = line.split()
+                if len(tokens) >= 4 and tokens[0] == "0.0.0.0" and tokens[1] == "0.0.0.0":
+                    gw = tokens[2]
+                    try:
+                        ipaddress.IPv4Address(gw)
+                    except ipaddress.AddressValueError:
+                        continue
+                    score = 50 if gw.startswith("192.168.") else 10
+                    if gw.startswith(("192.168.43.", "192.168.137.")):
+                        score += 20
+                    candidates.append((score, gw))
+            if candidates:
+                candidates.sort(key=lambda item: -item[0])
+                return candidates[0][1]
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    try:
+        proc = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=3.0, check=False)
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                if "Default Gateway" in line and ":" in line:
+                    gw = line.split(":", 1)[1].strip()
+                    try:
+                        ipaddress.IPv4Address(gw)
+                        return gw
+                    except ipaddress.AddressValueError:
+                        continue
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ""
+
+
 def detect_gateway_ip() -> str:
-    """Detect the Android hotspot IP via `ip route show default`."""
+    """Detect the Android hotspot IP via `ip route show default` (Linux) or `route print` (Windows)."""
+    if sys.platform == "win32":
+        return _detect_gateway_windows()
     try:
         proc = subprocess.run(
             ["ip", "route", "show", "default"],

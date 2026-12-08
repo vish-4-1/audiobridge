@@ -130,7 +130,7 @@ private fun PhoneSpeakerScreen() {
         ) {
             Column {
                 Text(
-                    text = "PhoneSpeaker",
+                    text = "AudioBridge",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFF8FAFC),

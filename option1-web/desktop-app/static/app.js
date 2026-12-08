@@ -116,7 +116,7 @@
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: "PC Audio Stream",
-          artist: "PhoneSpeaker",
+          artist: "AudioBridge",
           album: location.hostname,
         });
         navigator.mediaSession.playbackState = "playing";

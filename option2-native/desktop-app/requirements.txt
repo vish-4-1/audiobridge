@@ -1,1 +1,3 @@
 PyQt6
+pyaudiowpatch; sys_platform == "win32"
+numpy; sys_platform == "win32"

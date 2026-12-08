@@ -245,7 +245,7 @@ class AudioReceiverService : Service() {
 
     private fun acquireLocks() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PhoneSpeaker::AudioWakeLock").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AudioBridge::AudioWakeLock").apply {
             setReferenceCounted(false)
             acquire()
         }
@@ -257,7 +257,7 @@ class AudioReceiverService : Service() {
             @Suppress("DEPRECATION")
             WifiManager.WIFI_MODE_FULL_HIGH_PERF
         }
-        wifiLock = wm.createWifiLock(lockMode, "PhoneSpeaker::WifiLowLatency").apply {
+        wifiLock = wm.createWifiLock(lockMode, "AudioBridge::WifiLowLatency").apply {
             setReferenceCounted(false)
             acquire()
         }
@@ -446,7 +446,7 @@ class AudioReceiverService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "PhoneSpeaker Audio Receiver",
+            "AudioBridge Audio Receiver",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
             description = "Keeps low-latency UDP audio playback active while screen is off"
@@ -490,7 +490,7 @@ class AudioReceiverService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_speaker)
-            .setContentTitle("PhoneSpeaker Receiver")
+            .setContentTitle("AudioBridge Receiver")
             .setContentText(statusText)
             .setContentIntent(openIntent)
             .setOngoing(true)

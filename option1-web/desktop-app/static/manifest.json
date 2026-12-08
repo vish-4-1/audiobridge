@@ -1,6 +1,6 @@
 {
-  "name": "PhoneSpeaker",
-  "short_name": "PhoneSpeaker",
+  "name": "AudioBridge",
+  "short_name": "AudioBridge",
   "description": "Low-latency PC-to-Phone Wi-Fi audio receiver",
   "start_url": "/",
   "display": "standalone",
