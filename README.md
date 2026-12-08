@@ -1,6 +1,18 @@
-# AudioBridge
+# AudioBridge — Low-Latency Linux PC to Android Phone Audio Streamer
 
-Stream real-time desktop audio from **Linux (Arch Linux / PipeWire / PulseAudio)** or **Windows 10/11 (WASAPI Loopback)** to an Android phone over its Wi-Fi Hotspot.
+[![Build Android APK](https://github.com/vish-4-1/audiobridge/actions/workflows/build-apk.yml/badge.svg)](https://github.com/vish-4-1/audiobridge/actions/workflows/build-apk.yml)
+![Platform](https://img.shields.io/badge/Platform-Linux%20(PipeWire%2FPulseAudio)%20%7C%20Windows%20%7C%20Android-blue)
+![License](https://img.shields.io/badge/License-MIT-green)
+
+**AudioBridge** is a free, open-source **AudioRelay alternative** that turns your Android phone into a low-latency wireless speaker for your Linux or Windows PC—built specifically to work over a **mobile Wi-Fi hotspot** with zero router required.
+
+### Choose Your Mode
+| Feature | Option 1: Web / PWA (`option1-web/`) | Option 2: Native APK (`option2-native/`) |
+| :--- | :--- | :--- |
+| **Setup on Phone** | Zero install (scan QR code in Chrome) | Native Android app (`.apk`) |
+| **Transport** | WebSockets + Web Audio API (`AudioWorklet`) | Raw PCM over UDP (`5005`) + TCP control (`5006`) |
+| **Screen-Off Playback** | Wake Lock + Media Session | Native `MEDIA_PLAYBACK` Foreground Service |
+| **Desktop Deployment** | Native Python (`run.sh` / `run.bat`) or **Docker** | Native Python PyQt6 (`run.sh` / `run.bat`) |
 
 ## Repository Structure
 
@@ -84,6 +96,12 @@ You do **not** need Android Studio locally:
 1. Enable Wi-Fi Hotspot on your Android phone and connect your PC to it.
 2. Open the **AudioBridge** Android app and tap **Start Receiver Service**.
 3. On your PC, click **Connect to Phone** (auto-detects your phone's gateway IP) and toggle **Route All PC Audio to Phone**.
+
+### Screenshots
+
+| Desktop Sender (PyQt6) | Android Receiver App (Jetpack Compose) |
+| :---: | :---: |
+| <img src="docs/screenshots/option2-desktop-ui.png" alt="Option 2 Desktop PyQt6 UI" width="320" /> | <img src="docs/screenshots/option2-mobile-ui.png" alt="Option 2 Android App UI" width="260" /> |
 
 ---
 
