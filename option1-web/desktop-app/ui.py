@@ -209,9 +209,10 @@ class MainWindow(QMainWindow):
         qr_layout.setSpacing(12)
 
         qr_top = QHBoxLayout()
-        qr_heading = QLabel("Scan with Phone Browser")
+        qr_heading = QLabel("QR Auto-Connect")
         qr_heading.setObjectName("sectionLabel")
         self._iface_combo = QComboBox()
+        self._iface_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self._iface_combo.currentIndexChanged.connect(self._on_interface_changed)
         self._refresh_ip_btn = QPushButton("Refresh")
         self._refresh_ip_btn.setObjectName("secondaryBtn")
