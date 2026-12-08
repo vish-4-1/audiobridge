@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>PhoneSpeaker — Wireless PC Audio</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="statusDot"></span>
+        <div>
+          <h1>PhoneSpeaker</h1>
+          <p class="subtitle" id="engineLabel">48 kHz Stereo PCM</p>
+        </div>
+      </div>
+      <span class="badge" id="connBadge">Disconnected</span>
+    </header>
+
+    <section class="hero-card">
+      <button type="button" id="toggleBtn" class="listen-btn" aria-pressed="false">
+        <span class="btn-ring"></span>
+        <span class="btn-label" id="toggleLabel">Start Listening</span>
+        <span class="btn-sub" id="toggleSub">Tap to unlock mobile audio</span>
+      </button>
+
+      <div class="telemetry-grid">
+        <div class="metric">
+          <span class="metric-label">Buffer Fill</span>
+          <span class="metric-value" id="bufferFillVal">-- ms</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Network RTT</span>
+          <span class="metric-value" id="rttVal">-- ms</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Stream Rate</span>
+          <span class="metric-value" id="kbpsVal">0 kbps</span>
+        </div>
+      </div>
+
+      <div class="meter-track" aria-hidden="true">
+        <div class="meter-fill" id="bufferMeter"></div>
+      </div>
+    </section>
+
+    <section class="controls-card">
+      <div class="control-block">
+        <div class="control-header">
+          <label for="bufferSlider">Target Buffer</label>
+          <span class="control-val" id="bufferTargetVal">40 ms</span>
+        </div>
+        <input type="range" id="bufferSlider" min="20" max="120" step="5" value="40" />
+        <div class="range-hints">
+          <span>20 ms (Ultra Low)</span>
+          <span>120 ms (Stable)</span>
+        </div>
+      </div>
+
+      <div class="control-block">
+        <div class="control-header">
+          <label for="volumeSlider">Volume</label>
+          <span class="control-val" id="volumeVal">100%</span>
+        </div>
+        <input type="range" id="volumeSlider" min="0" max="150" step="5" value="100" />
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-title">Keep Screen Awake</div>
+          <div class="toggle-sub" id="wakeLockSub">Prevents sleep while streaming</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="wakeLockToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <section class="notice-card hidden" id="secureNotice">
+      <strong>Plain HTTP Mode:</strong> Mobile Chrome restricts <code>AudioWorklet</code> and
+      <code>WakeLock</code> on non-HTTPS LAN URLs, so low-latency fallback playback is active.
+      For native <code>AudioWorklet</code> + Wake Lock over LAN HTTP, allow this URL in
+      <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code>.
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+

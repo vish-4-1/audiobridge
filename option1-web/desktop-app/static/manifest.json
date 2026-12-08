@@ -1,0 +1,19 @@
+{
+  "name": "PhoneSpeaker",
+  "short_name": "PhoneSpeaker",
+  "description": "Low-latency PC-to-Phone Wi-Fi audio receiver",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

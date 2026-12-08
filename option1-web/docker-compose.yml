@@ -1,0 +1,18 @@
+services:
+  phonespeaker:
+    build: .
+    network_mode: host
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    stop_signal: SIGTERM
+    stop_grace_period: 5s
+    environment:
+      - HOME=/tmp
+      - PULSE_SERVER=unix:${XDG_RUNTIME_DIR:-/run/user/1000}/pulse/native
+      - DISPLAY=${DISPLAY:-:0}
+      - WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0}
+      - XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/1000}
+      - QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-wayland;xcb}
+    volumes:
+      - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:${XDG_RUNTIME_DIR:-/run/user/1000}/pulse
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ${XDG_RUNTIME_DIR:-/run/user/1000}/${WAYLAND_DISPLAY:-wayland-0}:${XDG_RUNTIME_DIR:-/run/user/1000}/${WAYLAND_DISPLAY:-wayland-0}

@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS
+.DS_Store
+
+# Android / Gradle (Option 2)
+*.apk
+*.aab
+option2-native/android-app/.gradle/
+build/
+.gradle/
+local.properties
